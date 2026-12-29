@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Economics Interactive Quiz</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent: #4f8cff;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --border: #262b36;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; justify-content: center; padding: 24px 14px;
+    }
+    .app { width: 100%; max-width: 720px; }
+    .top {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, select {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 14px;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button:disabled { cursor: not-allowed; opacity: .7; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    .q { font-size: 19px; line-height: 1.5; margin: 0 0 18px; font-weight: 600; }
+    .opts { display: grid; gap: 10px; }
+    .opt {
+      text-align: start; padding: 12px 14px; border-radius: 12px;
+      background: #12151b; border: 1px solid var(--border); transition: .15s;
+    }
+    .opt:hover:not(:disabled) { border-color: var(--accent); }
+    .opt.correct { border-color: var(--ok); background: rgba(34,197,94,.14); }
+    .opt.wrong { border-color: var(--bad); background: rgba(239,68,68,.14); }
+    .feedback { margin-top: 14px; font-size: 14px; color: var(--muted); min-height: 20px; }
+    .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 10px; }
+    .score-box { text-align: center; }
+    .score-num { font-size: 42px; font-weight: 800; color: var(--accent); }
+    .review { margin-top: 18px; display: grid; gap: 10px; text-align: start; }
+    .review-item { padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: #12151b; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div>
+        <h2 id="title" style="margin:0;">كويز أساسيات الاقتصاد</h2>
+        <small id="subtitle" style="color:var(--muted);">شارك الرابط مع صحابك وتحدّوا بعض</small>
+      </div>
+      <div class="controls">
+        <select id="countSelect" aria-label="Question count">
+          <option value="10">10 أسئلة</option>
+          <option value="20" selected>20 سؤال</option>
+          <option value="30">30 سؤال</option>
+        </select>
+        <button id="langBtn">English</button>
+        <button id="restartBtn">إعادة</button>
+      </div>
+    </div>
+
+    <div class="card" id="quizCard"></div>
+  </div>
+
+  <script>
+    const BANK = [
+      { qEn: "Core definition of Economics?", qAr: "التعريف الأساسي لعلم الاقتصاد؟", optsEn: ["How society manages scarce resources", "Maximizing bank profits", "Predicting stock prices only", "Eliminating scarcity"], optsAr: ["كيف يدير المجتمع موارده النادرة", "تعظيم أرباح البنوك", "التنبؤ بالأسهم فقط", "إلغاء الندرة"], ans: 0, noteAr: "الندرة هي جوهر الاقتصاد.", noteEn: "Scarcity is at the heart of economics." },
+      { qEn: "Rational people respond to incentives. (T/F)", qAr: "الأفراد العقلانيون يستجيبون للحوافز (صح/غلط).", optsEn: ["True", "False"], optsAr: ["صح", "غلط"], ans: 0, noteAr: "تغير التكلفة أو المنفعة يغيّر القرار.", noteEn: "Changes in costs or benefits can change decisions." },
+      { qEn: "Opportunity cost of attending college includes:", qAr: "تشمل تكلفة الفرصة البديلة للالتحاق بالجامعة:", optsEn: ["Only tuition fees", "Explicit costs + foregone wages", "Only dorm rent", "Zero cost if scholarship"], optsAr: ["المصاريف الدراسية فقط", "التكاليف المباشرة + الأجور الضائعة", "إيجار السكن فقط", "تكلفة صفرية مع المنحة"], ans: 1, noteAr: "تشمل المصروفات المباشرة والفرصة الضائعة.", noteEn: "It includes direct expenses and the value of the next-best opportunity given up." },
+      { qEn: "Economic models must include every real-world detail. (T/F)", qAr: "يجب أن تشمل النماذج الاقتصادية كل تفاصيل الواقع (صح/غلط).", optsEn: ["True", "False"], optsAr: ["صح", "غلط"], ans: 1, noteAr: "النماذج تبسّط الواقع عمداً.", noteEn: "Models deliberately simplify reality." },
+      { qEn: "Ceteris paribus means:", qAr: "ماذا تعني عبارة مع ثبات العوامل الأخرى؟", optsEn: ["All prices are fixed", "Other things being constant", "Market is in deficit", "Zero inflation"], optsAr: ["ثبات الأسعار فقط", "مع ثبات العوامل الأخرى", "عجز في السوق", "تضخم صفري"], ans: 1, noteAr: "عزل أثر متغير واحد.", noteEn: "It isolates the effect of one variable." },
+      { qEn: "A policy advisor's primary goal is to:", qAr: "الهدف الأساسي للمستشار الاقتصادي هو:", optsEn: ["Recommend policies to improve outcomes", "Only collect census data", "Guarantee zero unemployment", "Set prices by law"], optsAr: ["تقديم توصيات لتحسين النتائج", "جمع بيانات التعداد فقط", "ضمان بطالة صفر", "تسعير السلع بالقانون"], ans: 0, noteAr: "دور استشاري/معياري بعكس العالم الوصفي.", noteEn: "Advisors recommend actions, unlike economists who focus only on describing outcomes." },
+      { qEn: "Trade and specialization generally allow:", qAr: "يسمح التبادل والتخصص عادةً بـ:", optsEn: ["Higher output & wider consumption", "Only one country to gain", "Elimination of scarcity", "Lower efficiency"], optsAr: ["زيادة الإنتاج وتوسيع الاستهلاك", "مكسب طرف واحد فقط", "إلغاء الندرة", "انخفاض الكفاءة"], ans: 0, noteAr: "التخصص حسب الميزة النسبية يفيد الطرفين.", noteEn: "Specialization based on comparative advantage can benefit both sides." },
+      { qEn: "A point inside (below) the PPF is:", qAr: "النقطة داخل (أسفل) منحنى إمكانيات الإنتاج (PPF) تعني:", optsEn: ["Impossible", "Possible but inefficient", "Optimal equity", "Technological leap"], optsAr: ["مستحيلة", "ممكنة لكن غير كفؤة", "عدالة مثالية", "قفزة تقنية"], ans: 1, noteAr: "بعض الموارد غير مستغلة بالكامل.", noteEn: "Some resources are not being fully used." },
+      { qEn: "A point above the PPF is:", qAr: "النقطة أعلى منحنى إمكانيات الإنتاج (PPF) تعني:", optsEn: ["Not possible with current resources", "Efficient", "Always inflationary", "Zero opportunity cost"], optsAr: ["غير ممكنة بالموارد الحالية", "كفؤة", "تضخمية دائماً", "تكلفة فرصة صفر"], ans: 0, noteAr: "تحتاج نمواً أو تقنية جديدة.", noteEn: "It would require growth or new technology." },
+      { qEn: "Law of demand: when price rises, quantity demanded:", qAr: "قانون الطلب: عند ارتفاع السعر، الكمية المطلوبة:", optsEn: ["Falls", "Rises", "Stays constant", "Becomes infinite"], optsAr: ["تنخفض", "ترتفع", "تثبت", "تصبح لانهائية"], ans: 0, noteAr: "علاقة عكسية مع ثبات العوامل.", noteEn: "The relationship is inverse, holding other factors constant." },
+      { qEn: "A change in a good's own price causes:", qAr: "تغير سعر السلعة نفسها يسبب:", optsEn: ["Shift of demand curve", "Movement along the curve", "Zero effect", "Supply collapse"], optsAr: ["انتقال منحنى الطلب", "حركة على نفس المنحنى", "لا أثر", "انهيار العرض"], ans: 1, noteAr: "الانتقال للمنحنى سببه محدد غير سعري.", noteEn: "A demand-curve shift is caused by a non-price determinant." },
+      { qEn: "For an inferior good, higher income usually:", qAr: "بالنسبة للسلعة الرديئة، ارتفاع الدخل غالباً:", optsEn: ["Increases demand", "Decreases demand", "Makes supply vertical", "Fixes price"], optsAr: ["يزيد الطلب", "يقلل الطلب", "يجعل العرض رأسياً", "يثبت السعر"], ans: 1, noteAr: "يرتفع الطلب على بدائل أفضل مع زيادة الدخل.", noteEn: "Consumers tend to switch to better alternatives as income rises." },
+      { qEn: "If the price of a complement rises, demand for the good:", qAr: "إذا ارتفع سعر سلعة مكملة، فإن الطلب على السلعة الأخرى:", optsEn: ["Falls", "Rises", "Doubles", "Is unchanged"], optsAr: ["ينخفض", "يرتفع", "يتضاعف", "لا يتغير"], ans: 0, noteAr: "مثال: البنزين والسيارات.", noteEn: "For example, gasoline and cars are complementary goods." },
+      { qEn: "A leftward shift of the supply curve represents an increase in supply. (T/F)", qAr: "انتقال منحنى العرض لليسار يمثل زيادة في العرض (صح/غلط).", optsEn: ["True", "False"], optsAr: ["صح", "غلط"], ans: 1, noteAr: "اليسار نقص، واليمين زيادة.", noteEn: "A leftward shift is a decrease; a rightward shift is an increase." },
+      { qEn: "A per-unit tax on producers generally:", qAr: "الضريبة على المنتجين لكل وحدة غالباً:", optsEn: ["Increases supply", "Decreases supply", "Eliminates shortages", "Lowers marginal cost"], optsAr: ["تزيد العرض", "تقلل العرض", "تنهي العجز", "تخفض التكلفة الحدية"], ans: 1, noteAr: "ترفع تكلفة الإنتاج فتقلل العرض.", noteEn: "It raises production costs and reduces supply." },
+      { qEn: "A market shortage occurs when:", qAr: "يحدث العجز في السوق عندما:", optsEn: ["Qd > Qs", "Qs > Qd", "Qd = Qs", "Price = 0"], optsAr: ["الكمية المطلوبة أكبر من المعروضة", "المعروضة أكبر من المطلوبة", "تساوي الكميتين", "السعر صفر"], ans: 0, noteAr: "فائض الطلب يضغط لرفع السعر.", noteEn: "Excess demand puts upward pressure on price." },
+      { qEn: "Real GDP adjusts for:", qAr: "الناتج المحلي الإجمالي الحقيقي يصحح أثر:", optsEn: ["Population only", "Price level changes", "Exchange rates only", "Exports only"], optsAr: ["السكان فقط", "تغيرات المستوى العام للأسعار", "سعر الصرف فقط", "الصادرات فقط"], ans: 1, noteAr: "يُحسب بأسعار سنة أساس ثابتة.", noteEn: "It is calculated using the prices of a fixed base year." },
+      { qEn: "Nominal GDP rises while Real GDP is flat indicates:", qAr: "ارتفاع الناتج المحلي الاسمي مع ثبات الحقيقي يدل على:", optsEn: ["Higher price level", "Higher real output", "Deflation", "Full employment"], optsAr: ["ارتفاع المستوى العام للأسعار", "زيادة الإنتاج الحقيقي", "انكماش", "تشغيل كامل"], ans: 0, noteAr: "الفرق ناتج عن ارتفاع الأسعار.", noteEn: "The difference is due to rising prices." },
+      { qEn: "Frictional unemployment is best linked to:", qAr: "ترتبط البطالة الاحتكاكية غالباً بـ:", optsEn: ["Searching for/switching jobs", "Skill mismatch", "Long-term recessions", "Zero labor force"], optsAr: ["البحث عن عمل أو التنقل بين الوظائف", "عدم توافق المهارات", "ركود طويل", "انعدام القوة العاملة"], ans: 0, noteAr: "بطالة انتقالية بطبيعتها.", noteEn: "It is transitional unemployment as people move between jobs." },
+      { qEn: "The Central Bank of Egypt raising interest rates is:", qAr: "رفع البنك المركزي المصري لأسعار الفائدة يُعد:", optsEn: ["Fiscal policy", "Monetary policy", "Trade quota", "Price ceiling"], optsAr: ["سياسة مالية", "سياسة نقدية", "حصة تجارية", "سقف سعري"], ans: 1, noteAr: "أداة رئيسية للسياسة النقدية.", noteEn: "Interest rates are a key monetary-policy tool." }
+    ];
+
+    let lang = "ar";
+    let questions = [];
+    let idx = 0;
+    let score = 0;
+    let history = [];
+
+    const quizCard = document.getElementById("quizCard");
+    const countSelect = document.getElementById("countSelect");
+    const langBtn = document.getElementById("langBtn");
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.getElementById("title").textContent = lang === "ar" ? "كويز أساسيات الاقتصاد" : "Economics Basics Quiz";
+      document.getElementById("subtitle").textContent = lang === "ar" ? "شارك الرابط مع صحابك وتحدّوا بعض" : "Share the link with friends and compare scores";
+      langBtn.textContent = lang === "ar" ? "English" : "العربية";
+      document.getElementById("restartBtn").textContent = lang === "ar" ? "إعادة" : "Restart";
+      countSelect.setAttribute("aria-label", lang === "ar" ? "عدد الأسئلة" : "Question count");
+      countSelect.options[0].textContent = lang === "ar" ? "10 أسئلة" : "10 questions";
+      countSelect.options[1].textContent = lang === "ar" ? "20 سؤال" : "20 questions";
+      countSelect.options[2].textContent = lang === "ar" ? "30 سؤال" : "30 questions";
+    }
+
+    function startQuiz() {
+      const n = Math.min(Number(countSelect.value), BANK.length);
+      questions = shuffle(BANK).slice(0, n);
+      idx = 0; score = 0; history = [];
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const item = questions[idx];
+      const qText = lang === "ar" ? item.qAr : item.qEn;
+      const opts = lang === "ar" ? item.optsAr : item.optsEn;
+
+      quizCard.innerHTML = `
+        <div class="meta">
+          <span>${lang === "ar" ? `سؤال ${idx + 1} من ${questions.length}` : `Q ${idx + 1} of ${questions.length}`}</span>
+          <span>${lang === "ar" ? `النتيجة: ${score}` : `Score: ${score}`}</span>
+        </div>
+        <p class="q">${qText}</p>
+        <div class="opts">
+          ${opts.map((o, i) => `<button class="opt" data-i="${i}">${o}</button>`).join("")}
+        </div>
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+        <div class="footer">
+          <button id="nextBtn" class="primary" disabled>${lang === "ar" ? "التالي" : "Next"}</button>
+        </div>
+      `;
+
+      quizCard.querySelectorAll(".opt").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const chosen = Number(btn.dataset.i);
+          const ok = chosen === item.ans;
+          if (ok) score++;
+          history.push({ item, chosen, ok });
+
+          quizCard.querySelectorAll(".opt").forEach((b, i) => {
+            b.disabled = true;
+            if (i === item.ans) b.classList.add("correct");
+            else if (i === chosen) b.classList.add("wrong");
+          });
+
+          document.getElementById("feedback").textContent =
+            (ok ? (lang === "ar" ? "صح! " : "Correct! ") : (lang === "ar" ? "غلط. " : "Incorrect. ")) +
+            (lang === "ar" ? item.noteAr : item.noteEn);
+
+          const nextBtn = document.getElementById("nextBtn");
+          nextBtn.disabled = false;
+          nextBtn.textContent = idx === questions.length - 1
+            ? (lang === "ar" ? "عرض النتيجة" : "See Results")
+            : (lang === "ar" ? "التالي" : "Next");
+        });
+      });
+
+      document.getElementById("nextBtn").addEventListener("click", () => {
+        idx++;
+        if (idx < questions.length) renderQuestion();
+        else renderResult();
+      });
+    }
+
+    function renderResult() {
+      const pct = Math.round((score / questions.length) * 100);
+      const shareText = encodeURIComponent(
+        lang === "ar"
+          ? `جبت ${score}/${questions.length} (${pct}%) في كويز الاقتصاد — تقدر تجيب أكتر؟`
+          : `I scored ${score}/${questions.length} (${pct}%) on the Economics Quiz — can you beat it?`
+      );
+
+      quizCard.innerHTML = `
+        <div class="score-box">
+          <div class="score-num">${pct}%</div>
+          <p>${score} / ${questions.length}</p>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <a href="https://wa.me/?text=${shareText}" target="_blank" rel="noopener">
+              <button class="primary">${lang === "ar" ? "مشاركة على واتساب" : "Share on WhatsApp"}</button>
+            </a>
+            <button id="copyBtn">${lang === "ar" ? "نسخ النتيجة" : "Copy Score"}</button>
+          </div>
+        </div>
+        <div class="review">
+          ${history.map((h, i) => `
+            <div class="review-item">
+              <strong>${i + 1}. ${lang === "ar" ? h.item.qAr : h.item.qEn}</strong><br/>
+              <span style="color:${h.ok ? "var(--ok)" : "var(--bad)"}">
+                ${lang === "ar" ? (h.ok ? "صح" : "غلط") : (h.ok ? "Correct" : "Wrong")}
+              </span> — ${lang === "ar" ? h.item.noteAr : h.item.noteEn}
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      document.getElementById("copyBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(decodeURIComponent(shareText));
+          document.getElementById("copyBtn").textContent = lang === "ar" ? "تم النسخ" : "Copied";
+        } catch (error) {
+          document.getElementById("copyBtn").textContent = lang === "ar" ? "تعذر النسخ" : "Copy failed";
+        }
+      });
+    }
+
+    langBtn.addEventListener("click", () => {
+      lang = lang === "ar" ? "en" : "ar";
+      applyLang();
+      if (idx < questions.length) renderQuestion();
+      else renderResult();
+    });
+    countSelect.addEventListener("change", startQuiz);
+    document.getElementById("restartBtn").addEventListener("click", startQuiz);
+
+    applyLang();
+    startQuiz();
+  </script>
+</body>
+</html>
